@@ -1,5 +1,6 @@
 """Interface for Belkin Wemo smart plugs."""
 
+import asyncio
 import re
 import time
 from abc import ABC
@@ -68,12 +69,12 @@ class AbstractWemo(ABC):  # noqa: B024
 
     def _request_params(self, method: str, obj: str, port: int, param: str) -> tuple:
         return (
-            Wemo.URL_TMPL.format(ip=self.ip, port=port),
+            self.URL_TMPL.format(ip=self.ip, port=port),
             {
                 "Content-type": 'text/xml; charset="utf-8"',
-                "SOAPACTION": Wemo.HEADER_TMPL.format(method=method, obj=obj),
+                "SOAPACTION": self.HEADER_TMPL.format(method=method, obj=obj),
             },
-            Wemo.BODY_TMPL.format(method=method, obj=obj, param=param),
+            self.BODY_TMPL.format(method=method, obj=obj, param=param),
             self.timeout,
         )
 
@@ -169,7 +170,7 @@ class AsyncWemo(AbstractWemo):
         """Turn plug on, wait, turn off."""
         if not await self.status():
             await self.on()
-            time.sleep(seconds)
+            await asyncio.sleep(seconds)
             await self.off()
 
     async def on(self) -> bool:
@@ -213,6 +214,10 @@ class AsyncWemo(AbstractWemo):
                 return self._handle_response(response, obj)
         raise Exception("ConnectionErrorAllPorts")
 
-    async def _make_request(self, url, headers, data, timeout) -> httpx.Response:
+    async def _make_request(
+        self, url: str, headers: dict, data: str, timeout: int
+    ) -> httpx.Response:
         async with httpx.AsyncClient() as client:
-            return await client.post(url, headers=headers, data=data, timeout=timeout)
+            return await client.post(
+                url, headers=headers, content=data, timeout=timeout
+            )

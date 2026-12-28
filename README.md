@@ -40,7 +40,7 @@ A more thorough list of available actions on the plug is documented [here](https
 ```python
 from pyblinky import Wemo
 
-plug = Wemo('192.168.1.87')
+plug = Wemo("192.168.1.87")
 print(plug.status())
 print(plug.identify())
 plug.on()
@@ -55,27 +55,20 @@ import asyncio
 from pyblinky import AsyncWemo
 
 plugs = [
-	AsyncWemo('192.168.1.87'),
-	AsyncWemo('192.168.1.88'),
-	AsyncWemo('192.168.1.89')
+    AsyncWemo("192.168.1.87"),
+    AsyncWemo("192.168.1.88"),
+    AsyncWemo("192.168.1.89"),
 ]
+
 
 async def main():
     result = await asyncio.gather(
-        *(
-            [
-                x.status()
-                for x in plugs
-            ] +
-            [
-                y.identify()
-                for y in plugs
-            ]
-        )
+        *([x.status() for x in plugs] + [y.identify() for y in plugs])
     )
     print(result)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     asyncio.run(main())
 ```
 

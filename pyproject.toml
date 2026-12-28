@@ -13,6 +13,12 @@ dependencies = [
     'httpx >= 0.23.0, <2'
 ]
 
+[dependency-groups]
+dev = [
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
 [project.urls]
 Repository = "https://github.com/pdumoulin/blinky.git"
 Homepage = "https://github.com/pdumoulin/blinky"

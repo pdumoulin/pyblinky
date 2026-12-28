@@ -67,7 +67,14 @@ class AbstractWemo(ABC):  # noqa: B024
             return False
         raise Exception('UnknownStatus "%s"' % status)
 
-    def _request_params(self, method: str, obj: str, port: int, param: str) -> tuple:
+    def _request_params(
+        self,
+        method: str,
+        obj: str,
+        port: int,
+        param: str,
+        timeout: int | None = None,
+    ) -> tuple:
         return (
             self.URL_TMPL.format(ip=self.ip, port=port),
             {
@@ -75,7 +82,7 @@ class AbstractWemo(ABC):  # noqa: B024
                 "SOAPACTION": self.HEADER_TMPL.format(method=method, obj=obj),
             },
             self.BODY_TMPL.format(method=method, obj=obj, param=param),
-            self.timeout,
+            self.timeout if timeout is None else timeout,
         )
 
     def _handle_response(self, response: httpx.Response, obj: str) -> str:
@@ -95,54 +102,62 @@ class AbstractWemo(ABC):  # noqa: B024
 class Wemo(AbstractWemo):
     """Synchronous instance of plug."""
 
-    def toggle(self) -> None:
+    def toggle(self, timeout: int | None = None) -> None:
         """Toggle plug status and return state."""
-        if self.status():
-            self.off()
+        if self.status(timeout=timeout):
+            self.off(timeout=timeout)
         else:
-            self.on()
+            self.on(timeout=timeout)
 
-    def burst(self, seconds: int) -> None:
+    def burst(self, seconds: int, timeout: int | None = None) -> None:
         """Turn plug on, wait, turn off."""
-        if not self.status():
-            self.on()
+        if not self.status(timeout=timeout):
+            self.on(timeout=timeout)
             time.sleep(seconds)
-            self.off()
+            self.off(timeout=timeout)
 
-    def on(self) -> bool:
+    def on(self, timeout: int | None = None) -> bool:
         """Try turn plug on, return plug status."""
         try:
-            return self._status(self._send("Set", "BinaryState", "1"))
+            return self._status(self._send("Set", "BinaryState", "1", timeout=timeout))
         except Exception:
-            return self.status()
+            return self.status(timeout=timeout)
 
-    def off(self) -> bool:
+    def off(self, timeout: int | None = None) -> bool:
         """Try turn plug off, return plug status."""
         try:
-            return self._status(self._send("Set", "BinaryState", "0"))
+            return self._status(self._send("Set", "BinaryState", "0", timeout=timeout))
         except Exception:
-            return self.status()
+            return self.status(timeout=timeout)
 
-    def status(self) -> bool:
+    def status(self, timeout: int | None = None) -> bool:
         """Get plug status."""
-        return self._status(self._send("Get", "BinaryState"))
+        return self._status(self._send("Get", "BinaryState", timeout=timeout))
 
-    def identify(self) -> str:
+    def identify(self, timeout: int | None = None) -> str:
         """Get plug name."""
         if self._query_identify():
-            self._cache_identify(self._send("Get", "FriendlyName"))
+            self._cache_identify(self._send("Get", "FriendlyName", timeout=timeout))
         return self._name
 
-    def rename(self, name: str) -> str:
+    def rename(self, name: str, timeout: int | None = None) -> str:
         """Update plug name."""
-        self._cache_identify(self._send("Change", "FriendlyName", name))
+        self._cache_identify(
+            self._send("Change", "FriendlyName", name, timeout=timeout)
+        )
         return self._name
 
-    def _send(self, method: str, obj: str, param: str = "") -> str:
+    def _send(
+        self,
+        method: str,
+        obj: str,
+        param: str = "",
+        timeout: int | None = None,
+    ) -> str:
         for port in self.ports:
             try:
                 response = self._make_request(
-                    *self._request_params(method, obj, port, param)
+                    *self._request_params(method, obj, port, param, timeout=timeout)
                 )
             except (httpx.ConnectError, httpx.HTTPStatusError):
                 pass
@@ -159,54 +174,68 @@ class Wemo(AbstractWemo):
 class AsyncWemo(AbstractWemo):
     """Asyncio compatible instance of plug."""
 
-    async def toggle(self) -> None:
+    async def toggle(self, timeout: int | None = None) -> None:
         """Toggle plug status and return state."""
-        if await self.status():
-            await self.off()
+        if await self.status(timeout=timeout):
+            await self.off(timeout=timeout)
         else:
-            await self.on()
+            await self.on(timeout=timeout)
 
-    async def burst(self, seconds: int) -> None:
+    async def burst(self, seconds: int, timeout: int | None = None) -> None:
         """Turn plug on, wait, turn off."""
-        if not await self.status():
-            await self.on()
+        if not await self.status(timeout=timeout):
+            await self.on(timeout=timeout)
             await asyncio.sleep(seconds)
-            await self.off()
+            await self.off(timeout=timeout)
 
-    async def on(self) -> bool:
+    async def on(self, timeout: int | None = None) -> bool:
         """Try turn plug on, return plug status."""
         try:
-            return self._status(await self._send("Set", "BinaryState", "1"))
+            return self._status(
+                await self._send("Set", "BinaryState", "1", timeout=timeout)
+            )
         except Exception:
-            return await self.status()
+            return await self.status(timeout=timeout)
 
-    async def off(self) -> bool:
+    async def off(self, timeout: int | None = None) -> bool:
         """Try turn plug off, return plug status."""
         try:
-            return self._status(await self._send("Set", "BinaryState", "0"))
+            return self._status(
+                await self._send("Set", "BinaryState", "0", timeout=timeout)
+            )
         except Exception:
-            return await self.status()
+            return await self.status(timeout=timeout)
 
-    async def status(self) -> bool:
+    async def status(self, timeout: int | None = None) -> bool:
         """Get plug status."""
-        return self._status(await self._send("Get", "BinaryState"))
+        return self._status(await self._send("Get", "BinaryState", timeout=timeout))
 
-    async def identify(self) -> str:
+    async def identify(self, timeout: int | None = None) -> str:
         """Get plug name."""
         if self._query_identify():
-            self._cache_identify(await self._send("Get", "FriendlyName"))
+            self._cache_identify(
+                await self._send("Get", "FriendlyName", timeout=timeout)
+            )
         return self._name
 
-    async def rename(self, name: str) -> str:
+    async def rename(self, name: str, timeout: int | None = None) -> str:
         """Update plug name."""
-        self._cache_identify(await self._send("Change", "FriendlyName", name))
+        self._cache_identify(
+            await self._send("Change", "FriendlyName", name, timeout=timeout)
+        )
         return self._name
 
-    async def _send(self, method: str, obj: str, param: str = "") -> str:
+    async def _send(
+        self,
+        method: str,
+        obj: str,
+        param: str = "",
+        timeout: int | None = None,
+    ) -> str:
         for port in self.ports:
             try:
                 response = await self._make_request(
-                    *self._request_params(method, obj, port, param)
+                    *self._request_params(method, obj, port, param, timeout=timeout)
                 )
             except (httpx.ConnectError, httpx.HTTPStatusError):
                 pass
